@@ -111,6 +111,83 @@ const POST_PARSE = {
     tags: ['General'],
 };
 
+const POST_DISPLAY_NAME = {
+    parameters: [
+        {
+            description: 'Add schema defaults for attributes that were not provided',
+            in: 'query',
+            name: 'addDefaults',
+            schema: { default: true, type: 'boolean' },
+        },
+        {
+            description: 'Drop model attributes that are not defined in the schema',
+            in: 'query',
+            name: 'dropExtra',
+            schema: { default: true, type: 'boolean' },
+        },
+        {
+            description: 'Allow model attributes that are not defined in the schema when dropExtra is false',
+            in: 'query',
+            name: 'ignoreExtra',
+            schema: { default: false, type: 'boolean' },
+        },
+        {
+            description: 'Allow required model attributes to be omitted',
+            in: 'query',
+            name: 'ignoreMissing',
+            schema: { default: true, type: 'boolean' },
+        },
+    ],
+    requestBody: {
+        content: {
+            'application/json': {
+                example: {
+                    '@class': 'CategoryVariant',
+                    reference1: '#44:0',
+                    reference2: '#44:0',
+                    type: '#146:190',
+                },
+                schema: {
+                    additionalProperties: true,
+                    description: 'Model content in the same format accepted by its resource POST endpoint',
+                    properties: {
+                        '@class': {
+                            description: 'The schema model name for this content',
+                            example: 'CategoryVariant',
+                            type: 'string',
+                        },
+                    },
+                    required: ['@class'],
+                    type: 'object',
+                },
+            },
+        },
+        required: true,
+    },
+    responses: {
+        200: {
+            content: {
+                'application/json': {
+                    schema: {
+                        properties: {
+                            result: {
+                                description: 'The calculated display name',
+                                type: 'string',
+                            },
+                        },
+                        required: ['result'],
+                        type: 'object',
+                    },
+                },
+            },
+        },
+        400: { $ref: '#/components/responses/BadInput' },
+        401: { $ref: '#/components/responses/NotAuthorized' },
+    },
+    summary: 'Calculate a display name for model content',
+    tags: ['General'],
+};
+
 const GET_SCHEMA = {
     parameters: [
         { $ref: '#/components/parameters/Accept' },
@@ -241,6 +318,14 @@ const QUERY = {
         content: {
             'application/json': {
                 examples: {
+                    'displayName search': {
+                        description: 'Get records by displayName search. This will look for displayNames matching the searched name and return the related records (even with incomplete protein positions for variants)',
+                        value: {
+                            keyword: 'SMAD4:p.D5',
+                            queryType: 'displayName',
+                            target: 'Variant',
+                        },
+                    },
                     'equivalent terms tree': {
                         description: 'Get terms to be matched based on some input term name',
                         value: {
@@ -262,14 +347,6 @@ const QUERY = {
                             keyword: 'kras',
                             queryType: 'keyword',
                             target: 'Statement',
-                        },
-                    },
-                    'displayName search': {
-                        description: 'Get records by displayName search. This will look for displayNames matching the searched name and return the related records (even with incomplete protein positions for variants)',
-                        value: {
-                            keyword: 'SMAD4:p.D5',
-                            queryType: 'displayName',
-                            target: 'Variant',
                         },
                     },
                     'match variants by gene': {
@@ -386,8 +463,8 @@ const SUBGRAPHS = {
                         description: 'Get a virtual subgraph, with some default overrides on virtualization options.',
                         value: {
                             base: ['#135:14856'],
-                            subgraphType: 'tree',
                             subgraph: 'virtual',
+                            subgraphType: 'tree',
                             vOpt: {
                                 inverted: true,
                                 selfLoopAllowed: false,
@@ -477,15 +554,99 @@ const POST_LICENSE = {
     tags: ['Permissions'],
 };
 
+const UPLOAD_HGVS = {
+    requestBody: {
+        content: {
+            'application/json': {
+                examples: {
+                    '1 - Parse and upload': {
+                        description: 'Parsing an HGVS-like variant notation, with RID substitutions, and upload as new PositionalVariant',
+                        value: {
+                            notation: 'TP53:p.V10del',
+
+                        },
+                    },
+                    '2 - Parse only': {
+                        description: 'Parsing an HGVS-like variant notation, with RID substitutions, without actual upload',
+                        value: {
+                            notation: 'TP53:p.V10del',
+                            upload: false,
+
+                        },
+                    },
+                    '3 - Pick a prefered ontology': {
+                        description: 'When more than one Feature record matches the reference, pick the one from a prefered ontology source',
+                        value: {
+                            notation: 'TP53:p.V10del',
+                            preferedRefSrcName: 'entrez gene',
+
+                        },
+                    },
+                    '4 - Return error if already exists': {
+                        description: '',
+                        value: {
+                            existsOk: false,
+                            notation: 'TP53:p.V10del',
+                        },
+                    },
+                },
+                schema: {
+                    $ref: '#/components/schemas/UploadHgvsQuery',
+                },
+            },
+        },
+        required: true,
+    },
+    responses: {
+        200: {
+            content: {
+                'application/json': {
+                    schema: {
+                        properties: {
+                            result: {
+                                type: 'object',
+                            },
+                        },
+                        required: ['result'],
+                        type: 'object',
+                    },
+                },
+            },
+            description: 'An existing PositionalVariant record has been fetched',
+        },
+        201: {
+            content: {
+                'application/json': {
+                    schema: {
+                        properties: {
+                            result: {
+                                type: 'object',
+                            },
+                        },
+                        required: ['result'],
+                        type: 'object',
+                    },
+                },
+            },
+            description: 'A new PositionalVariant record has been created',
+        },
+        409: { $ref: '#/components/responses/RecordConflictError' },
+    },
+    summary: 'Parse and upload a variant string as a PositionalVariant record',
+    tags: ['General'],
+};
+
 module.exports = {
     GET_LICENSE,
     GET_SCHEMA,
     GET_STATS,
     GET_VERSION,
+    POST_DISPLAY_NAME,
     POST_LICENSE,
     POST_PARSE,
     POST_SIGN_LICENSE,
     POST_TOKEN,
     QUERY,
     SUBGRAPHS,
+    UPLOAD_HGVS,
 };

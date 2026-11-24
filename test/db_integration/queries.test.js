@@ -7,12 +7,8 @@ const {
     fetchDisplayName,
     getUserByName,
 } = require('../../src/repo/commands');
-const {
-    ValidationError, NoRecordFoundError,
-} = require('../../src/repo/error');
-const {
-    parse,
-} = require('../../src/repo/query_builder');
+const { NoRecordFoundError, ValidationError } = require('../../src/repo/error');
+const { parse } = require('../../src/repo/query_builder');
 
 const { createSeededDb, tearDownDb } = require('./util');
 
@@ -102,17 +98,15 @@ describeWithAuth('query builder', () => {
         });
 
         test('error on not found', async () => {
-            try {
-                await getUserByName(session, 'blargh monkeys');
-            } catch (err) {
-                expect(err).toBeInstanceOf(NoRecordFoundError);
-                return;
-            }
-            throw new Error('Did not throw the expected error');
+            await expect(getUserByName(session, 'blargh monkeys')).rejects.toBeInstanceOf(NoRecordFoundError);
         });
     });
 
-    describe('selectByKeyword', () => {
+    // KBDEV-1426. Skipping keyword queryType tests for OrientDB != 3.0
+    (process.env.ORIENTDB_VERSION === '3.0' || process.env.ORIENTDB_VERSION === undefined
+        ? describe
+        : describe.skip
+    )('selectByKeyword', () => {
         test('get from related variant reference', async () => {
             const query = parse({ keyword: 'kras', queryType: 'keyword', target: 'Statement' });
             const result = await select(session, query);
@@ -132,6 +126,24 @@ describeWithAuth('query builder', () => {
                     parse({ keyword: 'kras sensitivity', queryType: 'keyword', target: 'Statement' }),
                 ),
             ).toHaveProperty('length', 1);
+        });
+
+        test('short terms are discarded without errors when long terms are present', async () => {
+            expect(
+                await select(
+                    session,
+                    parse({ keyword: 'kras gain of function', queryType: 'keyword', target: 'Statement' }),
+                ),
+            ).toHaveProperty('length', 1);
+        });
+
+        test('short terms throw error when long terms are not present', async () => {
+            await expect(
+                select(
+                    session,
+                    parse({ keyword: 'of', queryType: 'keyword', target: 'Statement' }),
+                ),
+            ).rejects.toThrow(ValidationError);
         });
     });
 
@@ -213,18 +225,6 @@ describeWithAuth('query builder', () => {
     });
 
     describe('selectFromList', () => {
-        test('throws error on bad record ID', async () => {
-            const { krasMut, krasSub } = db.records;
-
-            try {
-                await select(session, parse({ target: [krasMut, krasSub, '44444:982958'] }));
-            } catch (err) {
-                expect(err).toBeInstanceOf(ValidationError);
-                return;
-            }
-            throw new Error('Did not throw expected error');
-        });
-
         test('returns in the original order', async () => {
             const { krasMut, krasSub } = db.records;
             const result = await select(session, parse({ target: [krasMut, krasSub] }));

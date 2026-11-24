@@ -20,12 +20,13 @@ const { connectDB } = require('./repo');
 const { getLoadVersion } = require('./repo/migrate/version');
 const { addExtensionRoutes } = require('./extensions');
 const { addSubgraphRoutes } = require('./routes/subgraphs');
+const { addHgvsUploadRoute } = require('./routes/upload');
 const { generateSwaggerSpec, registerSpecEndpoints } = require('./routes/openapi');
 const { addResourceRoutes } = require('./routes/resource');
 const { addPostToken } = require('./routes/auth');
 const { addEulaRoutes } = require('./routes/eula');
 const {
-    addStatsRoute, addParserRoute, addQueryRoute, addErrorRoute,
+    addDisplayNameRoute, addStatsRoute, addParserRoute, addQueryRoute, addErrorRoute,
 } = require('./routes');
 const config = require('./config');
 const packageLockJson = require('../package-lock.json');
@@ -184,6 +185,7 @@ class AppServer {
 
         addEulaRoutes(this);
 
+        addDisplayNameRoute(this);
         addQueryRoute(this);
         addStatsRoute(this);
 
@@ -195,6 +197,7 @@ class AppServer {
         }
         addExtensionRoutes(this);
         addSubgraphRoutes(this);
+        addHgvsUploadRoute(this);
 
         // catch any other errors
         addErrorRoute(this);
