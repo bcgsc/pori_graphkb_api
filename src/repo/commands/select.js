@@ -290,7 +290,7 @@ const fetchDisplayName = async (db, modelName, content, user = null) => {
         return sentenceTemplates.chooseDefaultTemplate(templateContent);
     } if (model.name === 'Feature' && content.displayName) {
         return content.displayName;
-    } if (inherits.includes('Ontology')) {
+    } if (inherits && inherits.includes('Ontology')) {
         const { name, source, sourceId } = content;
         return util.displayOntology({ name, source, sourceId });
     }
