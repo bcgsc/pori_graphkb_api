@@ -11,6 +11,7 @@ const { getPortPromise } = require('portfinder');
 const morgan = require('morgan');
 const path = require('path');
 const { schema } = require('@bcgsc-pori/graphkb-schema');
+const { rateLimit } = require('express-rate-limit');
 
 const { logger, morganFormatter } = require('./repo/logging');
 const {
@@ -71,6 +72,20 @@ const createConfig = (overrides = {}) => {
     return ENV;
 };
 
+/* 
+* KBDEV-313 add rate limiter to limit requests that alter data and leave read-only requests unthrottled.
+* Check config documentation from express-rate-limit (https://www.npmjs.com/package/express-rate-limit) to adjust settings and overall aggressiveness of limit algo.
+* Algorithm used: Fixed/Approximate Sliding Window.
+*/
+const limiter = rateLimit({
+	windowMs: 15 * 60 * 1000, // 15 minutes
+	limit: 100, // Limit each IP to 100 requests per `window` (here, per 15 minutes)
+	standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
+	legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+	ipv6Subnet: 56, // Set to 60 or 64 to be less aggressive, or 52 or 48 to be more aggressive
+	skip: (req) => !['POST', 'PUT', 'DELETE'].includes((req.method || '').toUpperCase()),
+});
+
 class AppServer {
     /**
      * @property {express} app the express app instance
@@ -88,6 +103,7 @@ class AppServer {
         this.app.use(bodyParser.json());
         this.app.use(compression());
         this.app.use(`${conf.GKB_BASE_PATH || ''}/public`, express.static(path.join(__dirname, 'static')));
+        this.app.use(limiter);
 
         // add some basic logging
         const originWhiteList = (conf.GKB_CORS_ORIGIN || '.*').split(/[\s,]+/g).map((patt) => {
@@ -242,4 +258,4 @@ class AppServer {
     }
 }
 
-module.exports = { AppServer, createConfig };
+module.exports = { AppServer, createConfig, limiter };
