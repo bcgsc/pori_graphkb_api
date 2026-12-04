@@ -128,6 +128,10 @@ const addDisplayNameRoute = (app) => {
                 req.user,
             );
             session.close();
+
+            if (!result) {
+                return res.status(HTTP_STATUS.BAD_REQUEST).json({ message: 'Insufficient record content to generate a display name.' });
+            }
             return res.status(HTTP_STATUS.OK).json(jc.decycle({ result }));
         } catch (err) {
             session.close();
