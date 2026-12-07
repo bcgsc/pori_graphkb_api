@@ -123,7 +123,7 @@ const updateNodeTx = async (db, {
     if (modelName === 'PositionalVariant') {
         // break1Repr and break2Repr require re-generating when changes are made
         const reformatted = schemaDefn.formatRecord(modelName, postUpdateRecord, { addDefaults: true });
-        changes.break1Repr = reformatted.break1Repr ?? null;
+        changes.break1Repr = reformatted.break1Repr;
         changes.break2Repr = reformatted.break2Repr ?? null;
         Object.assign(postUpdateRecord, changes);
     }
@@ -519,4 +519,5 @@ module.exports = {
     modifyEdgeTx,
     remove,
     update,
+    updateNodeTx,
 };
